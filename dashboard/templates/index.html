@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raspberry Pi Object Monitoring System — Live Dashboard</title>
+  <style>
+    :root {
+      --bg: #070c17;
+      --panel: #0f172a;
+      --panel-alt: #131f38;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 18px 22px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand p { font-size: 0.84rem; color: var(--muted); }
+    .header-badges { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .state-NORMAL { color: var(--green); border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.12); }
+    .state-MOTION { color: var(--amber); border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.12); }
+    .state-ALERT { color: var(--red); border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.18); }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 15px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .tab-btn.active { background: #1d4ed8; color: #fff; border-color: #3b82f6; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+    .kpi .value { font-size: 1.45rem; font-weight: 700; margin-top: 3px; color: var(--cyan); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1080px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .card h2 {
+      font-size: 0.98rem;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #e2e8f0;
+    }
+    .stream-box img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+      background: #020617;
+    }
+
+    .gpio-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+    .gpio-item {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+    .led-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      display: inline-block; margin-right: 6px;
+      background: #334155;
+    }
+    .led-green.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .led-amber.on { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+    .led-red.on { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .led-purple.on { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
+    .led-cyan.on { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+
+    .oled-screen {
+      background: #020b16;
+      border: 2px solid #1d4ed8;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: "Consolas", "Courier New", monospace;
+      color: #7dd3fc;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.81rem; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; }
+    .badge {
+      padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: 700;
+    }
+    .sev-CRITICAL { background: rgba(239,68,68,.2); color: #fca5a5; }
+    .sev-WARNING { background: rgba(245,158,11,.2); color: #fcd34d; }
+    .sev-INFO { background: rgba(56,189,248,.2); color: #7dd3fc; }
+
+    .diagram-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    .diagram-card img { width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+    .btn-link {
+      display: inline-block;
+      padding: 5px 10px;
+      background: #1e293b;
+      color: var(--cyan);
+      text-decoration: none;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .class-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; }
+    .bar-track { flex: 1; height: 9px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Raspberry Pi Object Monitoring System</h1>
+      <p>Adaptive Motion-Gated OpenCV + Kalman-IoU Tracker + Real-Time GPIO Hardware Telemetry</p>
+    </div>
+    <div class="header-badges">
+      <span id="state-pill" class="pill state-NORMAL">STATE: NORMAL</span>
+      <span id="hw-mode-pill" class="pill">HAL: INITIALIZING</span>
+      <span id="cam-pill" class="pill">CAM: CONNECTING</span>
+      <a class="btn-link" href="/api/events.csv">Export Events CSV</a>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('live', this)">Live Monitoring &amp; Hardware Output</button>
+    <button class="tab-btn" onclick="switchTab('wiring', this)">Hardware Connection &amp; Architecture</button>
+    <button class="tab-btn" onclick="switchTab('results', this)">Recorded Results &amp; Video Artifacts</button>
+  </div>
+
+  <!-- TAB 1: LIVE MONITORING -->
+  <div id="tab-live" class="tab-content active">
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">Stream FPS</div><div id="kpi-fps" class="value">0.0</div></div>
+      <div class="kpi"><div class="label">Inference Latency</div><div id="kpi-lat" class="value">0.0 ms</div></div>
+      <div class="kpi"><div class="label">Motion-Gate CPU Save</div><div id="kpi-gate" class="value">0.0%</div></div>
+      <div class="kpi"><div class="label">Active Tracks</div><div id="kpi-tracks" class="value">0</div></div>
+      <div class="kpi"><div class="label">Line Cross (IN / OUT)</div><div id="kpi-line" class="value">0 / 0</div></div>
+      <div class="kpi"><div class="label">Critical Alerts</div><div id="kpi-alerts" class="value" style="color: var(--red);">0</div></div>
+    </div>
+
+    <div class="main-grid">
+      <div class="card stream-box">
+        <h2>
+          <span>Live Annotated Camera Stream (OpenCV HUD)</span>
+          <span id="frame-counter" style="font-size:0.78rem; color:var(--muted);">Frame #0</span>
+        </h2>
+        <img src="/video_feed" alt="Live Raspberry Pi Camera Object Monitoring Feed" />
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Hardware GPIO Output &amp; SoC Telemetry</span>
+          <span id="thermal-badge" class="badge sev-INFO">NOMINAL</span>
+        </h2>
+
+        <div class="oled-screen" id="oled-box">
+          <div>SSD1306 I2C OLED (0x3C)</div>
+          <div>Waiting for stream...</div>
+        </div>
+
+        <div class="gpio-grid">
+          <div class="gpio-item"><span><span id="dot-green" class="led-dot led-green"></span>GPIO17 Green LED</span><strong id="val-green">LOW</strong></div>
+          <div class="gpio-item"><span><span id="dot-amber" class="led-dot led-amber"></span>GPIO27 Amber LED</span><strong id="val-amber">LOW</strong></div>
+          <div class="gpio-item"><span><span id="dot-red" class="led-dot led-red"></span>GPIO22 Red LED</span><strong id="val-red">LOW</strong></div>
+          <div class="gpio-item"><span><span id="dot-buzzer" class="led-dot led-purple"></span>GPIO18 PWM Buzzer</span><strong id="val-buzzer">0%</strong></div>
+          <div class="gpio-item"><span><span id="dot-relay" class="led-dot led-red"></span>GPIO23 Alarm Relay</span><strong id="val-relay">OPEN</strong></div>
+          <div class="gpio-item"><span><span id="dot-pir" class="led-dot led-cyan"></span>GPIO24 PIR Input</span><strong id="val-pir">LOW</strong></div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px;">
+          <div class="kpi"><div class="label">CPU Load</div><div id="hw-cpu" class="value" style="font-size:1.1rem;">0%</div></div>
+          <div class="kpi"><div class="label">RAM Usage</div><div id="hw-ram" class="value" style="font-size:1.1rem;">0%</div></div>
+          <div class="kpi"><div class="label">SoC Temp</div><div id="hw-temp" class="value" style="font-size:1.1rem;">46.5°C</div></div>
+        </div>
+
+        <h2 style="margin-top:8px;"><span>Detected Class Distribution</span></h2>
+        <div id="class-bars" class="class-bars"></div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="card">
+        <h2><span>Active Kalman Tracked Objects</span></h2>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Class</th><th>Conf</th><th>Speed</th><th>Dwell</th><th>Zone Status</th></tr>
+          </thead>
+          <tbody id="tracks-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2><span>Real-Time Intrusion &amp; Crossing Event Log</span></h2>
+        <table>
+          <thead>
+            <tr><th>Frame</th><th>Event</th><th>Severity</th><th>Details</th></tr>
+          </thead>
+          <tbody id="events-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: HARDWARE CONNECTION & ARCHITECTURE -->
+  <div id="tab-wiring" class="tab-content">
+    <div class="diagram-grid">
+      <div class="card diagram-card">
+        <h2><span>Hardware Connection Diagram (Raspberry Pi 4B / 5 + CSI-2 + GPIO)</span></h2>
+        <img src="/diagrams/hardware_connection_diagram.png" alt="Hardware Connection Diagram" />
+      </div>
+      <div class="card diagram-card">
+        <h2><span>End-to-End System Architecture</span></h2>
+        <img src="/diagrams/system_architecture.png" alt="System Architecture Diagram" />
+      </div>
+      <div class="card diagram-card">
+        <h2><span>AdaptiveEdgeMonitor Algorithm Flowchart</span></h2>
+        <img src="/diagrams/algorithm_flowchart.png" alt="Algorithm Flowchart" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: RECORDED OUTPUT RESULTS -->
+  <div id="tab-results" class="tab-content">
+    <div class="diagram-grid">
+      <div class="card diagram-card">
+        <h2>
+          <span>Annotated Monitoring Video Playback</span>
+          <a class="btn-link" href="/outputs/video/monitoring_output_annotated.mp4" download>Download MP4</a>
+        </h2>
+        <video controls autoplay muted loop style="width:100%; border-radius:8px; border:1px solid var(--border);">
+          <source src="/outputs/video/monitoring_output_annotated.mp4" type="video/mp4" />
+        </video>
+      </div>
+      <div class="card diagram-card">
+        <h2><span>Hardware Output Results (GPIO States, PWM Buzzer, Relay &amp; SoC Thermal Trace)</span></h2>
+        <img src="/outputs/hardware/hardware_output_results.png" alt="Hardware Output Results" />
+      </div>
+      <div class="card diagram-card">
+        <h2><span>Dashboard Analytics &amp; Algorithm Performance Results</span></h2>
+        <img src="/outputs/dashboard/dashboard_results_summary.png" alt="Dashboard Results Summary" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function setLed(dotId, valId, active, onText, offText) {
+      const dot = document.getElementById(dotId);
+      const val = document.getElementById(valId);
+      if (active) {
+        dot.classList.add('on');
+        val.textContent = onText;
+      } else {
+        dot.classList.remove('on');
+        val.textContent = offText;
+      }
+    }
+
+    async function refreshTelemetry() {
+      try {
+        const res = await fetch('/api/telemetry');
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!d.frame_index) return;
+
+        const st = d.system_state || 'NORMAL';
+        const pill = document.getElementById('state-pill');
+        pill.textContent = 'STATE: ' + st;
+        pill.className = 'pill state-' + st;
+
+        document.getElementById('hw-mode-pill').textContent = 'HAL: ' + (d.hardware?.mode || 'SIM');
+        document.getElementById('cam-pill').textContent = 'CAM: ' + (d.camera_backend || 'video');
+        document.getElementById('frame-counter').textContent = 'Frame #' + d.frame_index;
+
+        document.getElementById('kpi-fps').textContent = (d.fps ?? 0).toFixed(1);
+        document.getElementById('kpi-lat').textContent = (d.inference_ms ?? 0).toFixed(1) + ' ms';
+        document.getElementById('kpi-gate').textContent = (d.motion_gate_skip_pct ?? 0).toFixed(1) + '%';
+        document.getElementById('kpi-tracks').textContent = d.active_tracks_count ?? 0;
+        document.getElementById('kpi-line').textContent = (d.tripwire_in ?? 0) + ' / ' + (d.tripwire_out ?? 0);
+        document.getElementById('kpi-alerts').textContent = d.total_alerts ?? 0;
+
+        const hw = d.hardware || {};
+        setLed('dot-green', 'val-green', hw.gpio17_green_led === 1, 'HIGH', 'LOW');
+        setLed('dot-amber', 'val-amber', hw.gpio27_amber_led === 1, 'HIGH', 'LOW');
+        setLed('dot-red', 'val-red', hw.gpio22_red_led === 1, 'HIGH', 'LOW');
+        setLed('dot-buzzer', 'val-buzzer', (hw.gpio18_buzzer_pwm || 0) > 0, Math.round(hw.gpio18_buzzer_pwm * 100) + '%', '0%');
+        setLed('dot-relay', 'val-relay', hw.gpio23_relay_alarm === 1, 'CLOSED', 'OPEN');
+        setLed('dot-pir', 'val-pir', hw.gpio24_pir_input === 1, 'HIGH', 'LOW');
+
+        document.getElementById('hw-cpu').textContent = (hw.cpu_percent ?? 0).toFixed(1) + '%';
+        document.getElementById('hw-ram').textContent = (hw.memory_percent ?? 0).toFixed(1) + '%';
+        document.getElementById('hw-temp').textContent = (hw.soc_temp_c ?? 0).toFixed(1) + '°C';
+        document.getElementById('thermal-badge').textContent = hw.thermal_status || 'NOMINAL';
+
+        if (Array.isArray(hw.i2c_oled_lines)) {
+          document.getElementById('oled-box').innerHTML = hw.i2c_oled_lines.map(l => `<div>${l}</div>`).join('');
+        }
+
+        const counts = d.class_peak_totals || {};
+        const maxVal = Math.max(1, ...Object.values(counts));
+        document.getElementById('class-bars').innerHTML = Object.entries(counts)
+          .map(([k, v]) => `
+            <div class="bar-row">
+              <span style="width:105px;color:#cbd5e1;">${k}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${(v/maxVal)*100}%"></div></div>
+              <strong style="width:24px;text-align:right;">${v}</strong>
+            </div>
+          `).join('');
+
+        document.getElementById('tracks-tbody').innerHTML = (d.tracks || [])
+          .map(t => `
+            <tr>
+              <td>#${t.track_id}</td>
+              <td>${t.label}</td>
+              <td>${t.confidence.toFixed(2)}</td>
+              <td>${t.speed_px_f} px/f</td>
+              <td>${t.dwell_sec}s</td>
+              <td><span class="badge ${t.alert_active ? 'sev-CRITICAL' : 'sev-INFO'}">${t.alert_active ? 'RESTRICTED' : 'MONITORED'}</span></td>
+            </tr>
+          `).join('');
+
+        document.getElementById('events-tbody').innerHTML = (d.events || []).slice(0, 8)
+          .map(e => `
+            <tr>
+              <td>#${e.frame}</td>
+              <td>${e.type}</td>
+              <td><span class="badge sev-${e.severity}">${e.severity}</span></td>
+              <td>${e.details}</td>
+            </tr>
+          `).join('');
+      } catch (err) {
+        // ignore transient poll error
+      }
+    }
+
+    setInterval(refreshTelemetry, 500);
+    refreshTelemetry();
+  </script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+system:
+  name: "Raspberry Pi Object Monitoring System"
+  device_profile: "Raspberry Pi 4B / 5 (ARM64)"
+  camera_module: "Pi Camera Module v2 (IMX219) / USB UVC"
+  log_level: "INFO"
+
+camera:
+  source: "outputs/video/sample_monitoring_input.mp4"
+  pi_camera_index: 0
+  width: 960
+  height: 540
+  fps: 24
+  loop_video: true
+
+algorithm:
+  detector_backend: "edge_hybrid"   # Options: edge_hybrid, mobilenet_ssd, yolov8_onnx, hog_only
+  keyframe_interval: 12             # Run full-frame detector every N frames even if static
+  motion_min_area: 650              # Minimum contour area (px^2) for motion gating
+  motion_var_threshold: 28          # MOG2 variance threshold
+  roi_padding: 24                   # Padding around merged motion ROIs
+  nms_iou_threshold: 0.45           # Non-maximum suppression IoU threshold
+  confidence_threshold: 0.42
+  tracker:
+    max_disappeared: 18             # Frames before dropping lost track
+    max_distance: 95.0              # Max centroid distance (px) for fallback association
+    iou_weight: 0.65                # Combined IoU + normalized distance matching
+    dwell_alert_seconds: 3.0        # Alert if object lingers in restricted zone >= N sec
+  zones:
+    - name: "Restricted Bay A"
+      id: "zone_restricted_a"
+      type: "restricted"
+      polygon: [[540, 140], [910, 140], [910, 480], [540, 480]]
+    - name: "Entry Corridor"
+      id: "zone_entry"
+      type: "monitored"
+      polygon: [[60, 150], [450, 150], [450, 470], [60, 470]]
+  tripwire:
+    name: "Safety Perimeter Line"
+    p1: [500, 100]
+    p2: [500, 500]
+
+hardware:
+  mode: "auto"                      # auto (RPi GPIO if available, else deterministic simulator), rpi, sim
+  gpio_pins:
+    status_led_green: 17            # BCM 17 (Physical Pin 11)
+    motion_led_amber: 27            # BCM 27 (Physical Pin 13)
+    alert_led_red: 22               # BCM 22 (Physical Pin 15)
+    buzzer_pwm: 18                  # BCM 18 (Physical Pin 12, PWM0)
+    relay_alarm: 23                 # BCM 23 (Physical Pin 16)
+    pir_sensor_in: 24               # BCM 24 (Physical Pin 18)
+    i2c_sda: 2                      # BCM 2  (Physical Pin 3)
+    i2c_scl: 3                      # BCM 3  (Physical Pin 5)
+  thermal:
+    warning_celsius: 70.0
+    throttle_celsius: 80.0
+
+dashboard:
+  host: "127.0.0.1"
+  port: 8000
+  stream_jpeg_quality: 82
+  max_events_history: 200

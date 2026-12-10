@@ -1,0 +1,24 @@
+{
+  "frames_processed": 360,
+  "mean_inference_ms": 13.36,
+  "mean_fps": 79.4,
+  "motion_gate_skip_pct": 21.4,
+  "unique_objects_tracked": 16,
+  "tripwire_inbound": 2,
+  "tripwire_outbound": 1,
+  "total_critical_alerts": 3,
+  "total_events_emitted": 6,
+  "class_peak_totals": {
+    "safety_worker": 1,
+    "equipment": 1,
+    "package": 1,
+    "moving_object": 9,
+    "person": 2,
+    "agv_cart": 1
+  },
+  "hardware_exports": {
+    "csv": "C:\\Users\\ROSHAN\\.gemini\\antigravity\\scratch\\raspberry_pi_object_monitoring\\outputs\\hardware\\hardware_telemetry.csv",
+    "json": "C:\\Users\\ROSHAN\\.gemini\\antigravity\\scratch\\raspberry_pi_object_monitoring\\outputs\\hardware\\hardware_transitions.json"
+  },
+  "output_video": "C:\\Users\\ROSHAN\\.gemini\\antigravity\\scratch\\raspberry_pi_object_monitoring\\outputs\\video\\monitoring_output_annotated.mp4"
+}
